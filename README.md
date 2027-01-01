@@ -235,7 +235,7 @@ Deeper detail: [`docs/security.md`](./docs/security.md). Persistence: [`docs/dat
 
 Built by Santiago Cuellar — Applied AI / Agent Engineer.
 
-LinkedIn: <ADD_URL>
+LinkedIn: [santiagocuellaro](https://www.linkedin.com/in/santiagocuellaro/)
 
 ## License
 
