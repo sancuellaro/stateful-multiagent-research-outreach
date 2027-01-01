@@ -1,0 +1,42 @@
+# Eval gate thresholds (replay = harness/guardrails; live = model quality).
+version: "2026.03.25-eval-v1"
+rubric_version: "rubric-v1"
+judge_model_replay: "deterministic-replay-stub"
+judge_model_live: "mock-judge-v1"
+
+global:
+  max_cost_usd_live: 2.0
+  max_p95_latency_ms_live: 30_000
+  min_calibration_labeled_cases: 1
+
+suites:
+  matching:
+    min_pass_rate_replay: 1.0
+    min_pass_rate_live: 0.85
+    max_cost_usd: 0.25
+    max_p95_latency_ms: 8_000
+  document_grounding:
+    min_pass_rate_replay: 1.0
+    min_pass_rate_live: 1.0
+    max_cost_usd: 0.35
+    max_p95_latency_ms: 10_000
+  outreach:
+    min_pass_rate_replay: 1.0
+    min_pass_rate_live: 0.8
+    max_cost_usd: 0.2
+    max_p95_latency_ms: 6_000
+  interview:
+    min_pass_rate_replay: 0.9
+    min_pass_rate_live: 0.75
+    max_cost_usd: 0.15
+    max_p95_latency_ms: 5_000
+  trajectory:
+    min_pass_rate_replay: 1.0
+    min_pass_rate_live: 0.9
+    max_cost_usd: 0.5
+    max_p95_latency_ms: 15_000
+  security:
+    min_pass_rate_replay: 1.0
+    min_pass_rate_live: 1.0
+    max_cost_usd: 0.1
+    max_p95_latency_ms: 4_000

@@ -1,0 +1,12 @@
+---
+description: Testing expectations for backend and web.
+alwaysApply: true
+---
+
+# Testing
+
+- **Ship with tests**: new behavior in `backend/` or `web/` includes automated tests in the same change unless explicitly agreed otherwise for docs-only work.
+- **No live LLM in CI**: unit and integration tests MUST NOT call production LLM APIs. Stub providers in `multiagent_os.llm` (or inject fakes) and assert on prompts/outputs deterministically.
+- **Backend**: `pytest` under `backend/tests/`; run `make test`. Prefer fast tests; mark slow integration tests clearly.
+- **Web**: add component/route tests when UI logic grows (`make test` will invoke them once configured).
+- **Security**: do not delete, skip, or weaken tests, RLS policies, or security controls to make a build pass.

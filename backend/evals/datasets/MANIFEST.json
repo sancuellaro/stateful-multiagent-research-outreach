@@ -1,0 +1,12 @@
+{
+  "version": "2026.12.25-golden-v2",
+  "sha256": "7c293370f4bdd2ba0efc863a001f8da2b75a44a5e2d77b7b8c734c35a0c756ef",
+  "files": {
+    "output_quality.jsonl": 28,
+    "trajectory.jsonl": 8,
+    "security.jsonl": 6
+  },
+  "output_quality_total": 28,
+  "trajectory_min": 8,
+  "security_min": 6
+}

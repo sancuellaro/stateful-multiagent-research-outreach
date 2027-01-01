@@ -1,0 +1,24 @@
+default: "mock-response"
+by_hint:
+  extract: |
+    {
+      "candidates": [
+        {
+          "title": "Software Engineer",
+          "organization": "Acme Corp",
+          "start_date": "2020-01-01",
+          "end_date": "2023-12-31",
+          "source_quote": "Software Engineer at Acme Corp (2020-2023)",
+          "page": 1,
+          "summary": "Built payment APIs serving 2M users."
+        }
+      ]
+    }
+  reason: |
+    {
+      "hard_blocker_notes": [],
+      "framing_advice": ["Lead with verified evidences only; do not inflate titles."],
+      "gap_plan": []
+    }
+  write: "Draft outreach message body."
+  judge: '{"verdict": "supported", "reason": "mock fixture"}'

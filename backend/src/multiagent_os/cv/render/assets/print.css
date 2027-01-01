@@ -1,0 +1,70 @@
+@page {
+  size: letter;
+  margin: 0.75in;
+}
+
+html,
+body {
+  font-family: "Liberation Sans", "DejaVu Sans", sans-serif;
+  font-size: 11pt;
+  line-height: 1.35;
+  color: #111;
+}
+
+body.draft::before {
+  content: "DRAFT";
+  position: fixed;
+  top: 40%;
+  left: 15%;
+  font-size: 72pt;
+  color: rgba(200, 0, 0, 0.12);
+  transform: rotate(-30deg);
+  z-index: 0;
+}
+
+header,
+section,
+article {
+  position: relative;
+  z-index: 1;
+}
+
+h1 {
+  font-size: 20pt;
+  margin: 0 0 0.2rem;
+}
+
+h2 {
+  font-size: 12pt;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid #ccc;
+  margin: 1rem 0 0.4rem;
+}
+
+h3 {
+  font-size: 11pt;
+  margin: 0.5rem 0 0.1rem;
+}
+
+.contact,
+.dates {
+  margin: 0.1rem 0;
+  color: #333;
+}
+
+.headline {
+  font-style: italic;
+}
+
+ul {
+  margin: 0.2rem 0 0.5rem 1.1rem;
+  padding: 0;
+}
+
+li {
+  margin-bottom: 0.15rem;
+}
+
+.entry {
+  margin-bottom: 0.5rem;
+}

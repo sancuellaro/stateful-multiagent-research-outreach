@@ -1,0 +1,14 @@
+---
+description: Next.js App Router frontend conventions.
+globs:
+  - web/**
+alwaysApply: false
+---
+
+# Web (`web/`)
+
+- **Framework**: Next.js App Router, TypeScript **strict**, React Server Components by default. Add `"use client"` only when needed.
+- **API access**: use a typed client module (to be added under `web/lib/`) that calls the backend over HTTPS. No raw `fetch` scattered across components once the client exists.
+- **Secrets**: never prefix secrets with `NEXT_PUBLIC_`. Browser-exposed config is non-sensitive URLs and feature flags only.
+- **Auth**: workspace scope is enforced on the server; the web app displays and edits data for the session’s workspace only.
+- **Styling**: keep the scaffold minimal until a design pass; prefer accessible semantic HTML in server components.

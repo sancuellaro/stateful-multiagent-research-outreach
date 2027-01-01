@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{{ view.full_name }}</title>
+    <link rel="stylesheet" href="../print.css" />
+  </head>
+  <body class="{% if view.is_draft %}draft{% endif %}">
+    <header>
+      <h1>{{ view.full_name }}</h1>
+      <p class="contact">{{ view.contact_line }}</p>
+      {% if view.headline %}
+      <p class="headline">{{ view.headline }}</p>
+      {% endif %}
+    </header>
+
+    {% if view.summary_lines %}
+    <section>
+      <h2>Summary</h2>
+      {% for line in view.summary_lines %}
+      <p>{{ line }}</p>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if view.skill_lines %}
+    <section>
+      <h2>Skills</h2>
+      <ul>
+        {% for line in view.skill_lines %}
+        <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if view.experience %}
+    <section>
+      <h2>Experience</h2>
+      {% for job in view.experience %}
+      <article class="entry">
+        <h3>{{ job.role_title }} — {{ job.organization }}</h3>
+        <p class="dates">{{ job.date_range }}</p>
+        <ul>
+          {% for bullet in job.bullets %}
+          <li>{{ bullet }}</li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if view.education_lines %}
+    <section>
+      <h2>Education</h2>
+      <ul>
+        {% for line in view.education_lines %}
+        <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if view.language_lines %}
+    <section>
+      <h2>Languages</h2>
+      <ul>
+        {% for line in view.language_lines %}
+        <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </body>
+</html>

@@ -1,0 +1,17 @@
+---
+description: Backend Python conventions (FastAPI modular monolith).
+globs:
+  - backend/**
+alwaysApply: false
+---
+
+# Backend (`backend/`)
+
+- **Runtime**: Python 3.12, managed with `uv`; single installable package `multiagent_os` under `src/`.
+- **API**: FastAPI (async). Routers only parse/validate HTTP, call services, map errors to responses. No business rules in route handlers.
+- **Layers**: `api` → services (in `core` or domain modules) → repositories (`db`). SQLAlchemy 2.0 with typed `Mapped` / `mapped_column` and `async_sessionmaker`.
+- **Models**: Pydantic v2 for API schemas and settings; separate ORM models in `db`.
+- **Quality**: `ruff` for lint/format; `mypy` strict for `src/multiagent_os`. Run via `make lint` and `make typecheck`.
+- **Database**: PostgreSQL 16 with pgvector and row-level security policies. No second database or document store.
+- **Workers**: background work uses `worker` entrypoints (same repo, separate process in deploy)—not Celery/Redis in this codebase.
+- **LLM/agents**: LangGraph graphs in `agents/`; tool surfaces via `mcp_server/` (FastMCP). See `ai-security.mdc` for guardrails.
