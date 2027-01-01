@@ -6,6 +6,13 @@ Self-hosted, multi-tenant workspace where **stateful LangGraph agents** research
 
 ![Platform demo preview](./docs/demo/preview.gif)
 
+## Highlights
+
+- Stateful LangGraph agents with Postgres checkpoints and human-approval interrupts.
+- Multi-tenant isolation with PostgreSQL row-level security.
+- Evidence-grounded outputs with a fail-closed claim verifier.
+- Offline evals gated in CI with a mock LLM; the platform does not auto-send.
+
 Full recording: [`docs/demo/platform-demo.mp4`](./docs/demo/platform-demo.mp4) · [`docs/demo/platform-demo.webm`](./docs/demo/platform-demo.webm). Load the fictional workspace with `make seed-demo` after `make up`.
 
 ## What it does
@@ -224,10 +231,12 @@ Deeper detail: [`docs/security.md`](./docs/security.md). Persistence: [`docs/dat
 - [`docs/observability.md`](./docs/observability.md) — logs and optional Langfuse
 - [`docs/adr/0001-modular-monolith.md`](./docs/adr/0001-modular-monolith.md) — modular monolith decision
 
+## Author
+
+Built by Santiago Cuellar — Applied AI / Agent Engineer.
+
+LinkedIn: <ADD_URL>
+
 ## License
 
 PolyForm Noncommercial 1.0.0. See [`LICENSE`](./LICENSE).
-
-## Contributing
-
-Issues and PRs are welcome. Follow [`AGENTS.md`](./AGENTS.md) invariants and run `make test` before proposing changes.
