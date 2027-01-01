@@ -6,7 +6,7 @@ import uuid
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from multiagent_os.db.models import UsageEvent, Workspace
@@ -87,6 +87,28 @@ async def record_usage_event(
     session.add(row)
     await session.flush()
     return row
+
+
+async def load_run_usage_totals(
+    session: AsyncSession,
+    *,
+    workspace_id: uuid.UUID,
+    run_id: uuid.UUID,
+) -> tuple[int, int, Decimal]:
+    """Return (call count, token total, cost) already stored for this run."""
+    row = (
+        await session.execute(
+            select(
+                func.count(),
+                func.coalesce(func.sum(UsageEvent.input_tokens + UsageEvent.output_tokens), 0),
+                func.coalesce(func.sum(UsageEvent.cost_usd), 0),
+            ).where(
+                UsageEvent.workspace_id == workspace_id,
+                UsageEvent.run_id == run_id,
+            )
+        )
+    ).one()
+    return int(row[0] or 0), int(row[1] or 0), Decimal(row[2] or 0)
 
 
 async def assert_workspace_exists(session: AsyncSession, workspace_id: uuid.UUID) -> Workspace:

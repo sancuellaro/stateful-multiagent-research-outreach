@@ -719,7 +719,14 @@ class RateLimitBucket(Base, UUIDPrimaryKeyMixin, _TenantMixin, TimestampMixin):
     bucket_key: Mapped[str] = mapped_column(String(128), nullable=False)
     window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     count: Mapped[int] = mapped_column(nullable=False, default=0)
-    __table_args__ = _tenant_table_args("rate_limit_buckets")
+    __table_args__ = (
+        *_tenant_table_args("rate_limit_buckets"),
+        UniqueConstraint(
+            "workspace_id",
+            "bucket_key",
+            name="uq_rate_limit_buckets_workspace_bucket",
+        ),
+    )
 
 
 class AuditLog(Base, UUIDPrimaryKeyMixin, _TenantMixin):

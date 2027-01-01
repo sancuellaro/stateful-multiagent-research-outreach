@@ -13,6 +13,7 @@ import {
   fetchVaultSecretCount,
 } from "@/lib/api/dashboard";
 import { apiFetch, type EvidenceResponse } from "@/lib/api/client";
+import { runStartErrorMessage } from "@/lib/api/errors";
 import {
   defaultOnboarding,
   loadOnboarding,
@@ -83,7 +84,7 @@ export default function OnboardingPage() {
       setRunId(run.id);
       persist({ completed: true, step: 3 });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Run failed to start");
+      setError(runStartErrorMessage(err));
     } finally {
       setBusy(false);
     }

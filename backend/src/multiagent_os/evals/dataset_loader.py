@@ -100,8 +100,8 @@ def validate_dataset_counts(cases: list[EvalCase]) -> dict[str, int]:
         raise ValueError("matching suite requires exactly 8 cases")
     if by_file_suite["document_grounding"] != 10:
         raise ValueError("document_grounding suite requires exactly 10 cases")
-    if by_file_suite["outreach"] != 5:
-        raise ValueError("outreach suite requires exactly 5 cases")
+    if by_file_suite["outreach"] != 7:
+        raise ValueError("outreach suite requires exactly 7 cases")
     if by_file_suite["interview"] != 5:
         raise ValueError("interview suite requires exactly 5 cases")
     human_empty = sum(1 for c in output_quality if c.human_label is None or c.human_label == "")

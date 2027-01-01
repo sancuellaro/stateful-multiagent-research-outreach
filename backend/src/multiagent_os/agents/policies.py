@@ -121,6 +121,15 @@ class RunBudgetTracker:
         self.usd += max(usd, 0.0)
         self._enforce()
 
+    def restore_usage(self, *, llm_calls: int, tokens: int, usd: float) -> None:
+        """Load totals already stored for this run. Does not count them again."""
+        self.llm_calls = max(llm_calls, 0)
+        self.tokens = max(tokens, 0)
+        self.usd = max(usd, 0.0)
+
+    def enforce(self) -> None:
+        self._enforce()
+
     def record_tool(self) -> None:
         self.tool_calls += 1
         self._enforce()
@@ -248,6 +257,17 @@ def record_tool_call(
         )
 
 
+def _call_node(
+    fn: Callable[..., Awaitable[dict[str, Any]] | dict[str, Any]],
+    state: Any,
+    runtime: Any,
+    config: RunnableConfig | None,
+) -> Awaitable[dict[str, Any]] | dict[str, Any]:
+    if "config" in inspect.signature(fn).parameters:
+        return fn(state, runtime, config)
+    return fn(state, runtime)
+
+
 def guarded_node(
     agent_name: str,
     node_name: str,
@@ -255,7 +275,11 @@ def guarded_node(
 ) -> Callable[..., Awaitable[dict[str, Any]]]:
     """Wrap a LangGraph node with flags, kill switch and budgets."""
 
-    async def _wrapped(state: Any, runtime: Any) -> dict[str, Any]:
+    async def _wrapped(
+        state: Any,
+        runtime: Any,
+        config: RunnableConfig | None = None,
+    ) -> dict[str, Any]:
         ctx = runtime.context
         policy: RunPolicyState | None = getattr(ctx, "policy_state", None)
         if policy is not None:
@@ -271,13 +295,14 @@ def guarded_node(
         from multiagent_os.observability.trajectory import node_execution_observation
 
         with node_execution_observation(agent_name, node_name):
-            if inspect.iscoroutinefunction(fn):
-                result = await fn(state, runtime)
-            else:
-                result = fn(state, runtime)
+            result = _call_node(fn, state, runtime, config)
+            if inspect.isawaitable(result):
+                result = await result
         return dict(result)
 
     _wrapped.__name__ = getattr(fn, "__name__", node_name)
+    # LangGraph matches the config parameter by the live type, not a postponed string.
+    _wrapped.__annotations__["config"] = RunnableConfig | None
     return _wrapped
 
 

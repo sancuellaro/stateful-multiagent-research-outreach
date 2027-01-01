@@ -27,6 +27,7 @@ _VALID_ENV: dict[str, str] = {
     "SEED_ADMIN_PASSWORD": "seed-admin-pass-at-least-16",
     "SIGNUP_MODE": "invite",
     "LLM_PROVIDER": "mock",
+    "TOOL_TRANSPORT": "inprocess",
     "APP_ENV": "development",
     "APP_ORIGIN": "http://localhost:3000",
 }

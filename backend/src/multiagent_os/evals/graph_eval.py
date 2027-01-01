@@ -81,9 +81,10 @@ async def _eval_research_pipeline_hitl() -> list[str]:
             "research_company": [{"company_name": "Nimbus Analytics"}],
         },
     )
+    workspace_id = uuid.uuid4()
     context = replace(
         ResearchRunContext(
-            workspace_id=uuid.uuid4(),
+            workspace_id=workspace_id,
             user_id=uuid.uuid4(),
             run_id=run_id,
         ),
@@ -104,6 +105,19 @@ async def _eval_research_pipeline_hitl() -> list[str]:
         outreach_model=DefaultOutreachModel(),
         outreach_tool_port=RecordingOutreachToolPort(),
         policy_state=make_policy_state(),
+        evidence_catalog=EvidenceCatalog.from_records(
+            [
+                EvidenceRecord(
+                    id=_EVAL_EVIDENCE_ID,
+                    workspace_id=workspace_id,
+                    status="verified",
+                    title="Python services",
+                    organization="Nimbus",
+                    summary="Built Python services and PostgreSQL APIs.",
+                )
+            ],
+            workspace_id=workspace_id,
+        ),
     )
     config: RunnableConfig = {"configurable": {"thread_id": thread_id_for_run(run_id)}}
     run_input: ResearchRunState = {

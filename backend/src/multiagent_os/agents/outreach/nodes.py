@@ -8,6 +8,7 @@ from typing import Literal, cast
 from langgraph.runtime import Runtime
 
 from multiagent_os.agents.context import ResearchRunContext
+from multiagent_os.agents.mcp_client import McpTransportError
 from multiagent_os.agents.outreach.lint import find_banned_phrases, lint_draft
 from multiagent_os.agents.outreach.model import DefaultOutreachModel, OutreachModel
 from multiagent_os.agents.outreach.schemas import (
@@ -18,6 +19,7 @@ from multiagent_os.agents.outreach.schemas import (
 )
 from multiagent_os.agents.outreach.state import OutreachState
 from multiagent_os.agents.outreach.tools import default_outreach_tool_port
+from multiagent_os.cv.schema import EvidenceCatalog
 from multiagent_os.prompts.registry import get as get_prompt
 from multiagent_os.research.schemas import CompanyBrief
 
@@ -198,15 +200,37 @@ async def revise(
     }
 
 
+async def _verified_catalog(runtime: Runtime[ResearchRunContext]) -> EvidenceCatalog:
+    catalog = runtime.context.evidence_catalog
+    if catalog is not None:
+        return catalog
+    from multiagent_os.cv.evidence_load import load_verified_evidence_catalog
+    from multiagent_os.db.session import tenant_session
+
+    async with tenant_session(runtime.context.workspace_id) as session:
+        return await load_verified_evidence_catalog(
+            session,
+            workspace_id=runtime.context.workspace_id,
+        )
+
+
 async def ground_check(
     state: OutreachState,
     runtime: Runtime[ResearchRunContext],
 ) -> OutreachState:
-    _ = runtime
     if state.get("failure"):
         return {}
     payload = OutreachDraftPayload.model_validate(state["draft"])
     brief = CompanyBrief.model_validate(state["company_brief"])
+    try:
+        catalog = await _verified_catalog(runtime)
+    except Exception as exc:
+        return _fail(
+            OutreachFailure(
+                code="lint_failed",
+                message=f"evidence catalog unavailable: {exc}",
+            ),
+        )
     cleaned, errors = lint_draft(
         payload,
         channel=state["channel"],
@@ -214,6 +238,8 @@ async def ground_check(
         verified_evidence=_verified_ids(state),
         company_urls=_company_urls(brief),
         prior_bodies=list(state.get("prior_bodies") or []),
+        evidence_catalog=catalog,
+        workspace_id=runtime.context.workspace_id,
     )
     if cleaned is None:
         return {"lint_errors": errors, "needs_revision": bool(errors)}
@@ -276,6 +302,8 @@ async def save_draft(
             node="save_draft",
         )
         result = await port.save_draft(args)
+    except McpTransportError:
+        raise
     except (ValueError, TypeError) as exc:
         from multiagent_os.observability.trajectory import record_tool_trajectory
 

@@ -22,9 +22,20 @@ _ALLOWED_HOSTS = frozenset(
 )
 
 
+def _mcp_service_addresses() -> frozenset[str]:
+    """Compose service name `mcp` resolves to a container IP before connect."""
+    try:
+        infos = socket.getaddrinfo("mcp", 8766)
+    except OSError:
+        return frozenset()
+    return frozenset(str(item[4][0]) for item in infos)
+
+
 def _host_allowed(host: str) -> bool:
     normalized = host.strip().lower()
-    if normalized in _ALLOWED_HOSTS:
+    if normalized in _ALLOWED_HOSTS or normalized == "mcp":
+        return True
+    if normalized in _mcp_service_addresses():
         return True
     return normalized.endswith(".local")
 

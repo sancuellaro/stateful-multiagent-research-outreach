@@ -84,6 +84,11 @@ class Settings(BaseSettings):
 
     mcp_http_host: str = Field(validation_alias="MCP_HTTP_HOST", default="127.0.0.1")
     mcp_http_port: int = Field(validation_alias="MCP_HTTP_PORT", default=8766)
+    mcp_http_url: str = Field(validation_alias="MCP_HTTP_URL", default="")
+    tool_transport: Literal["mcp", "inprocess"] = Field(
+        validation_alias="TOOL_TRANSPORT",
+        default="inprocess",
+    )
     mcp_health_port: int = Field(validation_alias="MCP_HEALTH_PORT", default=8765)
     mcp_tool_timeout_seconds: int = Field(
         validation_alias="MCP_TOOL_TIMEOUT_SECONDS",
@@ -114,6 +119,11 @@ class Settings(BaseSettings):
     agent_max_tokens: int = Field(validation_alias="AGENT_MAX_TOKENS", default=250_000)
     agent_max_usd: float = Field(validation_alias="AGENT_MAX_USD", default=8.0)
     agent_max_wall_seconds: int = Field(validation_alias="AGENT_MAX_WALL_SECONDS", default=900)
+    run_create_rate_limit: int = Field(validation_alias="RUN_CREATE_RATE_LIMIT", default=30)
+    run_create_rate_window_seconds: int = Field(
+        validation_alias="RUN_CREATE_RATE_WINDOW_SECONDS",
+        default=60,
+    )
     cv_render_timeout_seconds: int = Field(
         validation_alias="CV_RENDER_TIMEOUT_SECONDS",
         default=30,

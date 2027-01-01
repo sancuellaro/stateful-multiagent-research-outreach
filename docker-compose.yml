@@ -92,9 +92,14 @@ services:
     command: ["python", "-m", "multiagent_os.worker"]
     volumes:
       - ./backend/src:/app/src
+    environment:
+      TOOL_TRANSPORT: mcp
+      MCP_HTTP_URL: http://mcp:8766/mcp
     depends_on:
       migrate:
         condition: service_completed_successfully
+      mcp:
+        condition: service_healthy
 
   test:
     build:
@@ -105,6 +110,8 @@ services:
     environment:
       POSTGRES_HOST: db
       LLM_PROVIDER: mock
+      TOOL_TRANSPORT: inprocess
+      MCP_HTTP_URL: http://mcp:8766/mcp
     volumes:
       - ./backend/pyproject.toml:/app/pyproject.toml
       - ./backend/uv.lock:/app/uv.lock
@@ -119,6 +126,8 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      mcp:
+        condition: service_healthy
     restart: "no"
 
   mcp:
@@ -126,6 +135,8 @@ services:
       context: ./backend
     env_file:
       - .env
+    environment:
+      MCP_HTTP_HOST: 0.0.0.0
     command: ["python", "-m", "multiagent_os.mcp_server"]
     healthcheck:
       test:

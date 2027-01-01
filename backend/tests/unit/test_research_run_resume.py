@@ -21,6 +21,7 @@ from multiagent_os.agents.role_fit.evidence_port import EvidenceHit, RecordingEv
 from multiagent_os.agents.role_fit.model import DefaultRoleFitModel
 from multiagent_os.agents.run_service import thread_id_for_run
 from multiagent_os.agents.state import ResearchRunState
+from multiagent_os.cv.schema import EvidenceCatalog, EvidenceRecord
 from multiagent_os.db.checkpoint import reset_checkpointer_for_tests, set_checkpointer
 
 pytestmark = pytest.mark.asyncio
@@ -89,6 +90,19 @@ async def test_kill_mid_run_resumes_without_repeating_side_effects() -> None:
         outreach_model=DefaultOutreachModel(),
         outreach_tool_port=RecordingOutreachToolPort(),
         policy_state=make_policy_state(),
+        evidence_catalog=EvidenceCatalog.from_records(
+            [
+                EvidenceRecord(
+                    id=uuid.UUID("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),
+                    workspace_id=workspace_id,
+                    status="verified",
+                    title="Python services",
+                    organization="Acme",
+                    summary="Built Python services.",
+                )
+            ],
+            workspace_id=workspace_id,
+        ),
     )
     config = {"configurable": {"thread_id": thread_id_for_run(run_id)}}
     run_input: ResearchRunState = {

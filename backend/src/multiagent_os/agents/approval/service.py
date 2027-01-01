@@ -191,6 +191,9 @@ async def submit_approval_decision(
         else:
             channel = "email"
         language: OutreachLanguage = "es" if artifact.language == "es" else "en"
+        from multiagent_os.cv.evidence_load import load_verified_evidence_catalog
+
+        catalog = await load_verified_evidence_catalog(session, workspace_id=workspace_id)
         cleaned, lint_errors = lint_draft(
             payload,
             channel=channel,
@@ -198,6 +201,8 @@ async def submit_approval_decision(
             verified_evidence=verified,
             company_urls=urls,
             prior_bodies=[],
+            evidence_catalog=catalog,
+            workspace_id=workspace_id,
         )
         if cleaned is None:
             approval.status = _STATUS_PENDING

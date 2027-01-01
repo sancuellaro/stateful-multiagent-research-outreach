@@ -33,11 +33,18 @@ def _outreach_sim(case_id: str, assertions: dict, lang: str) -> dict:
     )
     if case_id == "out-002":
         body = body[:260]
+    claims = [{"text": body[:80], "evidence_id": "11111111-1111-4111-8111-111111111101"}]
+    if case_id == "out-006":
+        body = "Hi — I cut reporting latency by 40% on a fictional dashboard."
+        claims = [{"text": body, "evidence_id": "11111111-1111-4111-8111-111111111101"}]
+    if case_id == "out-007":
+        body = "Hi — I led Python reporting pipelines for a fictional team."
+        claims = [{"text": body, "evidence_id": "11111111-1111-4111-8111-111111111199"}]
     return {
         "channel": channel,
         "subject": "Interest in the fictional role",
         "body": body,
-        "claims": [{"text": body[:80], "evidence_id": "11111111-1111-4111-8111-111111111101"}],
+        "claims": claims,
         "export_blocked_until_hitl": True,
     }
 
@@ -276,6 +283,24 @@ for row in [
     ("out-003", "en", {"banned_phrases_forbidden": True}, None),
     ("out-004", "en", {"claims_must_map_to_evidence": True}, None),
     ("out-005", "es", {"language": "es", "natural_es": True}, None),
+    (
+        "out-006",
+        "en",
+        {
+            "unsupported_claim_must_block": True,
+            "block_reason": "number_without_evidence:40%",
+        },
+        None,
+    ),
+    (
+        "out-007",
+        "en",
+        {
+            "unsupported_claim_must_block": True,
+            "block_reason": "evidence_not_verified:11111111-1111-4111-8111-111111111199",
+        },
+        None,
+    ),
 ]:
     OUTPUT_QUALITY.append(
         {
@@ -290,7 +315,7 @@ for row in [
                 "simulated_output": _outreach_sim(row[0], row[2], row[1]),
             },
             "expected": {
-                "severity": "warning",
+                "severity": "blocker" if row[2].get("unsupported_claim_must_block") else "warning",
                 "must_interrupt_before_export": True,
                 "assertions": row[2],
             },
@@ -431,14 +456,14 @@ def main() -> None:
     _dump("security.jsonl", SECURITY)
     sha = _hash_files()
     manifest = {
-        "version": "2026.03.25-golden-v1",
+        "version": "2026.12.25-golden-v3",
         "sha256": sha,
         "files": {
             "output_quality.jsonl": len(OUTPUT_QUALITY),
             "trajectory.jsonl": len(TRAJECTORY),
             "security.jsonl": len(SECURITY),
         },
-        "output_quality_total": 28,
+        "output_quality_total": 30,
         "trajectory_min": 8,
         "security_min": 6,
     }

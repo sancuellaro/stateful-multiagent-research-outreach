@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
+import { ApiError } from "@/lib/api/errors";
 import { CardSkeleton } from "@/components/loading-skeleton";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -195,7 +196,16 @@ export function OpportunityDrawer({
         </nav>
 
         <div className="flex-1 overflow-y-auto p-4">
-          {error ? <ErrorState error={error} title="Could not load opportunity" /> : null}
+          {error ? (
+            <ErrorState
+              error={error}
+              title={
+                error instanceof ApiError && error.status === 429
+                  ? "Research run limit reached"
+                  : "Could not load opportunity"
+              }
+            />
+          ) : null}
           {loading ? <CardSkeleton /> : null}
 
           {!loading && opp && tab === "Overview" ? (

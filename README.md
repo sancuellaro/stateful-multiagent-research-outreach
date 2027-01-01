@@ -128,7 +128,12 @@ UI tokens and copy rules: [`DESIGN.md`](./DESIGN.md).
 | Document Studio + PDF export | Implemented | WeasyPrint; verifier in `cv/verifier.py` |
 | Opportunity board connectors | Implemented | Greenhouse, Lever, Ashby allowlisted HTTP |
 | Safe public URL fetch | Implemented | `core/safe_fetch.py`, untrusted fences |
-| MCP tenant tools | Implemented | Service JWT; health in admin |
+| MCP tenant tools | Implemented | Service JWT; health in admin. The Compose worker calls those tools over HTTP. |
+| Run creation rate limit | Implemented | `POST /runs` consumes `rate_limit_buckets` per workspace; over the limit returns 429 and `Retry-After` |
+| Run token budget | Partial | Calls through `get_chat_model` record tokens and estimated cost, including structured calls. Over the limit, the run stops as `budget_exceeded`. Default research nodes still use deterministic models and do not call the router. |
+| Outreach grounding | Implemented | `ground_check` passes the verified evidence catalog into the shared layer-1 claim check. An unsupported claim blocks the draft and the lint error names why. |
+| Subgraph checkpoints | Implemented | Intake, role fit, and outreach compile with the parent checkpointer. A worker restart continues the thread instead of replaying finished child nodes. |
+| MCP HTTP from the worker | Implemented | Compose sets `TOOL_TRANSPORT=mcp`. Intake and outreach call `mcp_client.py` with a tenant-scoped service JWT. A down MCP server fails the call. Unit tests may use `inprocess`. |
 | Graph-execution evals (mock LLM) | Implemented | `make eval` |
 | Live LLM evals | Partial | `make eval-live` runs retrieval only |
 | Observability (Langfuse) | Optional | See [`docs/observability.md`](./docs/observability.md) |
@@ -168,13 +173,13 @@ make eval        # golden fixture graders + mock-LLM graph evals
 
 CI runs those four targets. Tests and CI use the mock LLM provider and do not call paid model APIs.
 
-Golden datasets use fictional personas only: [`backend/evals/datasets/`](./backend/evals/datasets/). [`MANIFEST.json`](./backend/evals/datasets/MANIFEST.json) currently records **42** cases (hash `7c293370…`):
+Golden datasets use fictional personas only: [`backend/evals/datasets/`](./backend/evals/datasets/). [`MANIFEST.json`](./backend/evals/datasets/MANIFEST.json) currently records **44** cases (hash `623773ae…`):
 
 | Suite | Cases | Replay gate |
 |-------|-------|-------------|
 | matching | 8 | 100% |
 | document_grounding | 10 | 100% |
-| outreach | 5 | 100% |
+| outreach | 7 | 100% |
 | interview | 5 | 90% min |
 | trajectory | 8 | 100% |
 | security | 6 | 100% |
@@ -210,6 +215,11 @@ Deeper detail: [`docs/security.md`](./docs/security.md). Persistence: [`docs/dat
 | Live evals | CI grades fixtures and mock-LLM graph runs. Full live graph quality evals stay budget-gated. |
 | Board coverage | Public Greenhouse, Lever, and Ashby APIs plus manual paste. LinkedIn listings are out of the fetch path. |
 | Deployment | Self-host with Compose. Multi-region hosted SaaS is outside this artifact. |
+| Run creation limit | Fixed window per workspace (default 30 per 60 seconds). A burst can still land on both sides of a window boundary. Login throttling stays in process memory. |
+| Token budget | The metered wrapper records every chat and structured call. Mock prices are zero, so CI exercises token limits rather than dollar spend. Default pipeline nodes do not call that wrapper. |
+| Outreach grounding | Layer 1 blocks missing evidence and structural mismatches. It does not prove every outreach sentence is true. The optional judge is not part of this gate. |
+| Subgraph checkpoints | Child graphs keep their own state and are still invoked with `ainvoke`. Resume re-executes the node that was interrupted or that crashed. Finished child nodes are not rerun. |
+| MCP transport | The worker HTTP path uses the MCP middleware limits. Unit tests can stay in process. There is no fallback from `mcp` to `inprocess` when the server is down. |
 
 ## What I would do next
 
@@ -218,6 +228,9 @@ Deeper detail: [`docs/security.md`](./docs/security.md). Persistence: [`docs/dat
 - Extend `make eval-live` from retrieval to a budgeted live replay of `research_pipeline`.
 - Write production Compose notes: backups, restore, and TLS termination. `make backup` / `make restore` are still stubs.
 - Capture Document Studio and admin screens for the public docs set.
+- Move the login throttle into a shared store so two API processes enforce the same failed-login count.
+- Route the default research-node models through the metered wrapper if those nodes start calling a provider.
+- Route role-fit evidence search through MCP if that lookup should share the same HTTP tool boundary as intake.
 
 ## Documentation map
 
@@ -230,6 +243,11 @@ Deeper detail: [`docs/security.md`](./docs/security.md). Persistence: [`docs/dat
 - [`docs/agents.md`](./docs/agents.md) — LangGraph runtime
 - [`docs/observability.md`](./docs/observability.md) — logs and optional Langfuse
 - [`docs/adr/0001-modular-monolith.md`](./docs/adr/0001-modular-monolith.md) — modular monolith decision
+- [`docs/adr/0002-run-create-rate-limit.md`](./docs/adr/0002-run-create-rate-limit.md) — per-workspace rate limit on `POST /runs`
+- [`docs/adr/0003-run-token-budget.md`](./docs/adr/0003-run-token-budget.md) — record model usage on the run budget
+- [`docs/adr/0004-outreach-grounding-parity.md`](./docs/adr/0004-outreach-grounding-parity.md) — outreach grounding uses the shared claim check
+- [`docs/adr/0005-subgraph-checkpoints.md`](./docs/adr/0005-subgraph-checkpoints.md) — child graphs checkpoint on the parent thread
+- [`docs/adr/0006-mcp-http-transport.md`](./docs/adr/0006-mcp-http-transport.md) — research tools call MCP over HTTP
 
 ## Author
 

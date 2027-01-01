@@ -87,13 +87,17 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
         status_code=exc.status_code,
         error_message=exc.message,
     )
-    return _response(
+    response = _response(
         status_code=exc.status_code,
         code=exc.code,
         message=exc.message,
         request=request,
         details=exc.details,
     )
+    retry_after = getattr(exc, "retry_after", None)
+    if isinstance(retry_after, int) and retry_after > 0:
+        response.headers["Retry-After"] = str(retry_after)
+    return response
 
 
 async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:

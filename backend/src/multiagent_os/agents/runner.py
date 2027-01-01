@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Literal, cast
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
@@ -38,6 +39,8 @@ from multiagent_os.agents.state import ResearchRunState
 from multiagent_os.agents.state_snapshot import sanitize_run_state
 from multiagent_os.db.checkpoint import get_checkpointer
 from multiagent_os.db.session import tenant_session
+from multiagent_os.llm.run_budget import bind_run_budget
+from multiagent_os.llm.usage import load_run_usage_totals
 from multiagent_os.observability.client import flush_langfuse
 from multiagent_os.observability.run_tracing import begin_run_trace_session
 from multiagent_os.observability.trajectory import record_interrupt_trajectory
@@ -58,6 +61,22 @@ def _compiled_graph() -> _ResearchGraph:
 
 def build_graph_for_tests(checkpointer: BaseCheckpointSaver[str] | None) -> _ResearchGraph:
     return build_research_graph(checkpointer=checkpointer)
+
+
+async def checkpoint_graph_input(
+    graph: _ResearchGraph,
+    config: RunnableConfig,
+    *,
+    resume_payload: dict[str, Any] | None,
+    initial: ResearchRunState,
+) -> ResearchRunState | Command[Any] | None:
+    """Continue a thread that already has a checkpoint instead of replaying input."""
+    if resume_payload is not None:
+        return Command(resume=resume_payload)
+    snapshot = await graph.aget_state(config)
+    if snapshot.next or snapshot.values:
+        return None
+    return initial
 
 
 async def _policy_state_for_run(
@@ -81,6 +100,12 @@ async def execute_research_run(
     """Returns (final_state, terminal_status, error_message)."""
     run = await get_run_for_workspace(session, workspace_id=workspace_id, run_id=run_id)
     policy = await _policy_state_for_run(session, workspace_id=workspace_id, run_status=run.status)
+    calls, tokens, cost = await load_run_usage_totals(
+        session,
+        workspace_id=workspace_id,
+        run_id=run_id,
+    )
+    policy.budgets.restore_usage(llm_calls=calls, tokens=tokens, usd=float(cost))
 
     async def _run_status_loader() -> str:
         current = await get_run_for_workspace(
@@ -138,8 +163,12 @@ async def execute_research_run(
     propagate_ctx = trace_session.propagate() if trace_session else None
     final: dict[str, Any] = dict(initial)
     try:
-        graph_input: ResearchRunState | Command[Any] = (
-            Command(resume=resume_payload) if resume_payload else initial
+        policy.budgets.enforce()
+        graph_input = await checkpoint_graph_input(
+            graph,
+            config,
+            resume_payload=resume_payload,
+            initial=initial,
         )
         stream_modes: list[Literal["values", "custom"]] = ["values", "custom"]
         stream_iter = graph.astream(
@@ -167,11 +196,16 @@ async def execute_research_run(
                 elif mode == "values" and isinstance(chunk, dict):
                     final = dict(chunk)
 
-        if propagate_ctx is not None:
-            with propagate_ctx:
+        with bind_run_budget(
+            workspace_id=workspace_id,
+            run_id=run_id,
+            tracker=policy.budgets,
+        ):
+            if propagate_ctx is not None:
+                with propagate_ctx:
+                    await _consume_stream()
+            else:
                 await _consume_stream()
-        else:
-            await _consume_stream()
         if trace_session is not None:
             trace_id = trace_session.capture_trace_id()
             if trace_id:
@@ -205,6 +239,7 @@ async def execute_research_run(
         partial = dict(snapshot.values) if snapshot and snapshot.values else dict(initial)
         partial["run_status"] = exc.status
         partial["run_failure_code"] = exc.code
+        partial["run_failure_message"] = exc.message
         if policy.model_answers:
             partial["model_answers"] = dict(policy.model_answers)
         final = partial
@@ -246,6 +281,19 @@ async def _record_node_events(
             payload={"run_status": WAITING_APPROVAL_STATUS},
         )
     terminal = str(final.get("run_status") or "")
+    if terminal == "budget_exceeded":
+        await append_run_event(
+            session,
+            workspace_id=workspace_id,
+            run_id=run_id,
+            event_type="budget_exceeded",
+            node=None,
+            payload={
+                "run_status": "budget_exceeded",
+                "code": final.get("run_failure_code"),
+                "message": final.get("run_failure_message"),
+            },
+        )
     if final.get("approval_complete") or terminal in {
         "completed",
         "failed",
