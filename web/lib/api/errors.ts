@@ -21,5 +21,25 @@ export function detailMessage(body: unknown): string {
   if (Array.isArray(record.detail)) {
     return record.detail.map((item) => JSON.stringify(item)).join("; ");
   }
+  const envelope = record.error;
+  if (envelope && typeof envelope === "object") {
+    const message = (envelope as Record<string, unknown>).message;
+    if (typeof message === "string" && message.trim()) {
+      return message;
+    }
+  }
   return "Request failed";
+}
+
+export function runStartErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.status === 429) {
+    if (error.message && error.message !== "Request failed") {
+      return error.message;
+    }
+    return "This workspace started too many research runs. Wait a moment and try again.";
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return "Run failed to start";
 }

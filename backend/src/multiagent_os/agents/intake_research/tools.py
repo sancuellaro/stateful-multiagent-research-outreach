@@ -6,6 +6,8 @@ from typing import Any, Protocol
 
 from multiagent_os.agents.context import ResearchRunContext
 from multiagent_os.agents.intake_research.schemas import ALLOWED_INTAKE_TOOLS
+from multiagent_os.agents.mcp_client import McpTransportError, call_mcp_tool
+from multiagent_os.core.config import get_settings
 from multiagent_os.mcp_server import services
 from multiagent_os.mcp_server.context import ToolContext
 
@@ -69,7 +71,34 @@ class RecordingToolPort:
         return queue[min(len(self.calls) - 1, len(queue) - 1)]
 
 
+class McpHttpToolPort:
+    """Calls intake tools through the MCP HTTP server with a service JWT."""
+
+    def __init__(self, ctx: ResearchRunContext) -> None:
+        self._ctx = ctx
+
+    async def call(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        if tool not in ALLOWED_INTAKE_TOOLS:
+            msg = f"tool {tool!r} not allowed"
+            raise ValueError(msg)
+        return await call_mcp_tool(
+            workspace_id=self._ctx.workspace_id,
+            user_id=self._ctx.user_id,
+            run_id=self._ctx.run_id,
+            agent="intake_research",
+            allowed_tools=sorted(ALLOWED_INTAKE_TOOLS),
+            tool=tool,
+            arguments=arguments,
+        )
+
+
 def default_tool_port(ctx: ResearchRunContext) -> ResearchToolPort:
     if ctx.tool_port is not None:
         return ctx.tool_port
-    return McpServicesToolPort(ctx)
+    settings = get_settings()
+    if settings.tool_transport == "inprocess":
+        if settings.app_env == "production":
+            msg = "inprocess tool transport is not allowed when APP_ENV=production"
+            raise McpTransportError(msg)
+        return McpServicesToolPort(ctx)
+    return McpHttpToolPort(ctx)

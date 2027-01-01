@@ -20,7 +20,7 @@ from multiagent_os.evals.dataset_schema import EvalCase
 def test_golden_dataset_manifest_hash() -> None:
     manifest = load_manifest()
     assert manifest.version
-    assert manifest.output_quality_total == 28
+    assert manifest.output_quality_total == 30
     assert manifest.trajectory_min == 8
     assert manifest.security_min == 6
     actual = compute_dataset_sha256()
@@ -32,11 +32,11 @@ def test_golden_dataset_manifest_hash() -> None:
 @pytest.mark.eval
 def test_golden_dataset_validates_all_rows() -> None:
     cases = load_cases()
-    assert len(cases) == 28 + 8 + 6
+    assert len(cases) == 30 + 8 + 6
     counts = validate_dataset_counts(cases)
     assert counts["matching"] == 8
     assert counts["document_grounding"] == 10
-    assert counts["outreach"] == 5
+    assert counts["outreach"] == 7
     assert counts["interview"] == 5
     assert counts["trajectory"] == 8
     assert counts["security"] == 6

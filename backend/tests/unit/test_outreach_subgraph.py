@@ -15,6 +15,7 @@ from multiagent_os.agents.outreach.schemas import FOLLOW_UP_DAYS
 from multiagent_os.agents.outreach.state import OutreachState
 from multiagent_os.agents.outreach.tools import RecordingOutreachToolPort
 from multiagent_os.agents.policies import make_policy_state
+from multiagent_os.cv.schema import EvidenceCatalog, EvidenceRecord
 from multiagent_os.mcp_server import services
 from multiagent_os.mcp_server.constants import AGENT_OUTREACH, TOOL_SAVE_OUTREACH_DRAFT
 from multiagent_os.mcp_server.context import ToolContext
@@ -66,13 +67,30 @@ def _base_state(**overrides: object) -> OutreachState:
     return state
 
 
+def _catalog(workspace_id: uuid.UUID) -> EvidenceCatalog:
+    return EvidenceCatalog.from_records(
+        [
+            EvidenceRecord(
+                id=_EVIDENCE,
+                workspace_id=workspace_id,
+                status="verified",
+                title="Payments APIs",
+                organization="Acme",
+                summary="Verified payment API delivery for similar systems.",
+            )
+        ],
+        workspace_id=workspace_id,
+    )
+
+
 def _context(
     *,
     model: ScriptedOutreachModel,
     port: RecordingOutreachToolPort,
 ) -> ResearchRunContext:
+    workspace_id = uuid.uuid4()
     base = ResearchRunContext(
-        workspace_id=uuid.uuid4(),
+        workspace_id=workspace_id,
         user_id=uuid.uuid4(),
         run_id=uuid.uuid4(),
     )
@@ -81,6 +99,7 @@ def _context(
         outreach_model=model,
         outreach_tool_port=port,
         policy_state=make_policy_state(),
+        evidence_catalog=_catalog(workspace_id),
     )
 
 
@@ -102,7 +121,7 @@ async def test_banned_phrase_revised_before_save() -> None:
     assert "writing to express" not in port.calls[0]["body"].lower()
 
 
-async def test_unverified_claim_evidence_stripped() -> None:
+async def test_unverified_claim_blocks_draft_and_names_evidence() -> None:
     port = RecordingOutreachToolPort()
     model = ScriptedOutreachModel(
         evidence_id=_EVIDENCE,
@@ -116,14 +135,10 @@ async def test_unverified_claim_evidence_stripped() -> None:
     )
     graph = build_outreach_graph()
     result = await graph.ainvoke(_base_state(), context=_context(model=model, port=port))
-    assert not result.get("failure")
-    for call in port.calls:
-        evidence_ids = [str(c.get("evidence_id")) for c in call["claims"] if c.get("evidence_id")]
-        assert str(_FAKE) not in evidence_ids
-        company_urls = [c.get("company_source_url") for c in call["claims"]]
-        assert _COMPANY_URL in company_urls
-        if evidence_ids:
-            assert str(_EVIDENCE) in evidence_ids
+    failure = result.get("failure") or {}
+    assert failure.get("code") == "lint_failed"
+    assert str(_FAKE) in str(failure.get("message"))
+    assert port.calls == []
 
 
 async def test_follow_up_drafts_are_distinct_and_saved() -> None:

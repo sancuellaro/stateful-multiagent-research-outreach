@@ -18,6 +18,7 @@ from multiagent_os.agents.run_service import (
     get_run_for_workspace,
 )
 from multiagent_os.agents.runner import load_sanitized_run_state
+from multiagent_os.api.rate_limit_deps import enforce_run_create_rate_limit
 from multiagent_os.api.schemas.runs import (
     CreateRunRequest,
     ResumeRunRequest,
@@ -67,7 +68,10 @@ async def _require_workspace_run(
     return rid
 
 
-@router.post("/runs", dependencies=[Depends(verify_csrf)])
+@router.post(
+    "/runs",
+    dependencies=[Depends(verify_csrf), Depends(enforce_run_create_rate_limit)],
+)
 async def create_run(
     body: CreateRunRequest,
     ctx: TenantContext,

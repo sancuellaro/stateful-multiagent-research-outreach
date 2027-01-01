@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from multiagent_os.agents.outreach.model import OutreachModel
     from multiagent_os.agents.outreach.tools import OutreachToolPort
     from multiagent_os.agents.policies import RunPolicyState
+    from multiagent_os.cv.schema import EvidenceCatalog
     from multiagent_os.cv.verifier import CvVerifierJudge
 
 
@@ -34,6 +35,7 @@ class ResearchRunContext:
     run_status_loader: Callable[[], Awaitable[str] | str] | None = None
     cv_tailoring_model: CvTailoringModel | None = None
     cv_verifier_judge: CvVerifierJudge | None = None
+    evidence_catalog: EvidenceCatalog | None = None
     interview_prep_model: object | None = None
     knowledge_chunk_port: object | None = None
     mock_interview_evaluator: object | None = None

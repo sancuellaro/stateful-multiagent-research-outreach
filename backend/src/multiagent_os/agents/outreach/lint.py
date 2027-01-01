@@ -11,8 +11,8 @@ from multiagent_os.agents.outreach.schemas import (
     OutreachDraftPayload,
     OutreachLanguage,
 )
+from multiagent_os.claims.deterministic import layer1_verify_claim_text
 from multiagent_os.cv.schema import Claim, EvidenceCatalog
-from multiagent_os.cv.verifier import layer1_verify_claim_text
 
 _BANNED_EN = (
     "i hope this email finds you well",
@@ -65,6 +65,7 @@ def validate_claim_backing(
     for claim in claims:
         if claim.evidence_id is not None:
             if claim.evidence_id not in verified_evidence:
+                errors.append(f"evidence_not_verified:{claim.evidence_id}")
                 continue
         elif claim.company_source_url:
             url = claim.company_source_url.rstrip("/")
@@ -129,7 +130,10 @@ def lint_draft(
         company_urls=company_urls,
     )
     errors.extend(claim_errors)
-    if evidence_catalog is not None and workspace_id is not None:
+    cited = [claim for claim in payload.claims if claim.evidence_id is not None]
+    if cited and (evidence_catalog is None or workspace_id is None):
+        errors.append("evidence catalog required")
+    elif evidence_catalog is not None and workspace_id is not None:
         errors.extend(
             _verify_claims_with_catalog(
                 cleaned_claims,

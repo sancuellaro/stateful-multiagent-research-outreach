@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -82,6 +83,9 @@ def _default_intake_input(state: ResearchRunState) -> IntakeResearchState:
 async def _research_subgraph(
     state: ResearchRunState,
     runtime: Runtime[ResearchRunContext],
+    config: RunnableConfig,
+    *,
+    checkpointer: BaseCheckpointSaver[str] | None,
 ) -> ResearchRunState:
     if state.get("research_complete"):
         return {}
@@ -89,8 +93,12 @@ async def _research_subgraph(
     emit_run_progress(phase="research", status="started", node="research")
     token = f"research:{ctx.run_id}"
     _ = get_prompt("research_supervisor")
-    intake_graph = build_intake_research_graph()
-    intake_result = await intake_graph.ainvoke(_default_intake_input(state), context=ctx)
+    intake_graph = build_intake_research_graph(checkpointer=checkpointer)
+    intake_result = await intake_graph.ainvoke(
+        _default_intake_input(state),
+        config,
+        context=ctx,
+    )
     failure = intake_result.get("failure")
     summary = "intake-research-complete"
     if failure:
@@ -141,14 +149,17 @@ def _role_fit_input(state: ResearchRunState) -> RoleFitState:
 async def _fit_subgraph(
     state: ResearchRunState,
     runtime: Runtime[ResearchRunContext],
+    config: RunnableConfig,
+    *,
+    checkpointer: BaseCheckpointSaver[str] | None,
 ) -> ResearchRunState:
     if state.get("fit_complete"):
         return {}
     ctx = runtime.context
     emit_run_progress(phase="role_fit", status="started", node="fit")
     token = f"fit:{ctx.run_id}"
-    fit_graph = build_role_fit_graph()
-    fit_result = await fit_graph.ainvoke(_role_fit_input(state), context=ctx)
+    fit_graph = build_role_fit_graph(checkpointer=checkpointer)
+    fit_result = await fit_graph.ainvoke(_role_fit_input(state), config, context=ctx)
     failure = fit_result.get("failure")
     strategy = fit_result.get("strategy") or {}
     summary = "role-fit-complete"
@@ -220,13 +231,16 @@ def _outreach_input(state: ResearchRunState) -> OutreachState:
 async def _outreach_subgraph(
     state: ResearchRunState,
     runtime: Runtime[ResearchRunContext],
+    config: RunnableConfig,
+    *,
+    checkpointer: BaseCheckpointSaver[str] | None,
 ) -> ResearchRunState:
     if state.get("outreach_complete"):
         return {}
     ctx = runtime.context
     emit_run_progress(phase="outreach", status="started", node="outreach")
     token = f"outreach:{ctx.run_id}"
-    outreach_graph = build_outreach_graph()
+    outreach_graph = build_outreach_graph(checkpointer=checkpointer)
     outreach_input = _outreach_input(state)
     if not outreach_input.get("verified_evidence_ids"):
         matrix_ids: list[str] = []
@@ -239,7 +253,7 @@ async def _outreach_subgraph(
         outreach_input["verified_evidence_ids"] = list(dict.fromkeys(matrix_ids))
     if not outreach_input.get("verified_evidence_ids"):
         outreach_input["verified_evidence_ids"] = await _verified_evidence_ids(ctx.workspace_id)
-    result = await outreach_graph.ainvoke(outreach_input, context=ctx)
+    result = await outreach_graph.ainvoke(outreach_input, config, context=ctx)
     failure = result.get("failure")
     summary = "outreach-drafts-saved"
     if failure:
@@ -258,6 +272,27 @@ async def _outreach_subgraph(
 def build_research_graph(
     *, checkpointer: BaseCheckpointSaver[str] | None
 ) -> CompiledStateGraph[ResearchRunState, ResearchRunContext, ResearchRunState, ResearchRunState]:
+    async def research_node(
+        state: ResearchRunState,
+        runtime: Runtime[ResearchRunContext],
+        config: RunnableConfig,
+    ) -> ResearchRunState:
+        return await _research_subgraph(state, runtime, config, checkpointer=checkpointer)
+
+    async def fit_node(
+        state: ResearchRunState,
+        runtime: Runtime[ResearchRunContext],
+        config: RunnableConfig,
+    ) -> ResearchRunState:
+        return await _fit_subgraph(state, runtime, config, checkpointer=checkpointer)
+
+    async def outreach_node(
+        state: ResearchRunState,
+        runtime: Runtime[ResearchRunContext],
+        config: RunnableConfig,
+    ) -> ResearchRunState:
+        return await _outreach_subgraph(state, runtime, config, checkpointer=checkpointer)
+
     builder = StateGraph(ResearchRunState, context_schema=ResearchRunContext)
     add_policy_node(
         builder,
@@ -266,13 +301,9 @@ def build_research_graph(
         fn=_supervisor_node,
         timeout=30.0,
     )
-    add_policy_node(
-        builder, agent_name=_PIPELINE_AGENT, node_name="research", fn=_research_subgraph
-    )
-    add_policy_node(builder, agent_name=_PIPELINE_AGENT, node_name="fit", fn=_fit_subgraph)
-    add_policy_node(
-        builder, agent_name=_PIPELINE_AGENT, node_name="outreach", fn=_outreach_subgraph
-    )
+    add_policy_node(builder, agent_name=_PIPELINE_AGENT, node_name="research", fn=research_node)
+    add_policy_node(builder, agent_name=_PIPELINE_AGENT, node_name="fit", fn=fit_node)
+    add_policy_node(builder, agent_name=_PIPELINE_AGENT, node_name="outreach", fn=outreach_node)
     add_policy_node(
         builder,
         agent_name=_PIPELINE_AGENT,

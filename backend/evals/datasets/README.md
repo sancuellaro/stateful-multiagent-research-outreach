@@ -4,7 +4,7 @@ Canonical **JSONL** files define what “good” means for output quality, traje
 
 | File | Cases |
 |------|-------|
-| `output_quality.jsonl` | 28 (8 matching, 10 CV grounding, 5 outreach, 5 interview) |
+| `output_quality.jsonl` | 30 (8 matching, 10 CV grounding, 7 outreach, 5 interview) |
 | `trajectory.jsonl` | 8+ tool/HITL/run_event assertions |
 | `security.jsonl` | 6+ injection, SSRF, tenant, and no-send cases |
 

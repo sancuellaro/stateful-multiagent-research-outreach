@@ -61,6 +61,22 @@ class ConflictError(AppError):
     message = "Conflict"
 
 
+class RateLimitedError(AppError):
+    code = "RATE_LIMITED"
+    status_code = 429
+    message = "Rate limit exceeded"
+
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        retry_after: int,
+        details: Any | None = None,
+    ) -> None:
+        super().__init__(message, details=details)
+        self.retry_after = max(1, retry_after)
+
+
 class UpstreamLLMError(AppError):
     code = "UPSTREAM_LLM_ERROR"
     status_code = 502

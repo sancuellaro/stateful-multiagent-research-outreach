@@ -22,6 +22,7 @@ from multiagent_os.agents.intake_research.url_policy import (
     extract_domain_candidates,
     is_url_allowed,
 )
+from multiagent_os.agents.mcp_client import McpTransportError
 from multiagent_os.knowledge.jd_validation import (
     InvalidJobDescriptionError,
     validate_job_requirements,
@@ -148,6 +149,8 @@ async def research_loop(
 
     try:
         result = await _execute_tool_plan(state, runtime, plan)
+    except McpTransportError:
+        raise
     except Exception as exc:
         return _fail(IntakeFailure(code="tool_denied", message=str(exc)[:500]))
 

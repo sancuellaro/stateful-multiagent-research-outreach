@@ -44,6 +44,13 @@ def _hint_from_messages(messages: list[BaseMessage]) -> str:
     return "default"
 
 
+def mock_token_usage(messages: list[BaseMessage], content: str) -> tuple[int, int]:
+    """Deterministic fake usage derived from the prompt and the reply."""
+    input_tokens = max(1, sum(len(str(message.content)) for message in messages) // 4)
+    output_tokens = max(1, len(content) // 4)
+    return input_tokens, output_tokens
+
+
 def _mock_chat_content(messages: list[BaseMessage]) -> str:
     fixtures = _chat_fixtures()
     hint = _hint_from_messages(messages)
@@ -82,12 +89,13 @@ class MockChatModel(BaseChatModel):
         **kwargs: Any,
     ) -> ChatResult:
         content = _mock_chat_content(messages)
+        input_tokens, output_tokens = mock_token_usage(messages, content)
         message = AIMessage(
             content=content,
             response_metadata={
                 "token_usage": {
-                    "input_tokens": max(1, sum(len(str(m.content)) for m in messages) // 4),
-                    "output_tokens": max(1, len(content) // 4),
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
                 }
             },
         )
@@ -98,15 +106,30 @@ class MockChatModel(BaseChatModel):
         schema: type[BaseModel] | dict[str, Any],
         **kwargs: Any,
     ) -> Runnable[Any, Any]:
-        def _structured(messages: list[BaseMessage]) -> BaseModel:
-            raw = _mock_chat_content(messages)
+        include_raw = bool(kwargs.get("include_raw"))
+
+        def _structured(messages: list[BaseMessage]) -> BaseModel | dict[str, Any]:
+            raw_text = _mock_chat_content(messages)
             try:
-                data = json.loads(raw)
+                data = json.loads(raw_text)
             except json.JSONDecodeError:
-                data = {"result": raw}
-            if isinstance(schema, type) and issubclass(schema, BaseModel):
-                return schema.model_validate(data)
-            raise TypeError("schema must be a Pydantic model")
+                data = {"result": raw_text}
+            if not (isinstance(schema, type) and issubclass(schema, BaseModel)):
+                raise TypeError("schema must be a Pydantic model")
+            parsed = schema.model_validate(data)
+            if not include_raw:
+                return parsed
+            input_tokens, output_tokens = mock_token_usage(messages, raw_text)
+            raw = AIMessage(
+                content=raw_text,
+                response_metadata={
+                    "token_usage": {
+                        "input_tokens": input_tokens,
+                        "output_tokens": output_tokens,
+                    }
+                },
+            )
+            return {"raw": raw, "parsed": parsed, "parsing_error": None}
 
         return RunnableLambda(_structured)
 

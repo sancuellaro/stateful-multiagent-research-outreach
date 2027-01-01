@@ -75,6 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "X-Run-ID",
             "Origin",
         ],
+        expose_headers=["Retry-After", "X-Request-ID"],
     )
     application.add_middleware(SecurityHeadersMiddleware)
     application.add_middleware(RequestContextMiddleware)

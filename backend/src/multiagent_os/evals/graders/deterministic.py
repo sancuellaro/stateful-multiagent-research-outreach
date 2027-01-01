@@ -15,8 +15,8 @@ from multiagent_os.agents.outreach.schemas import (
     OutreachClaim,
     OutreachDraftPayload,
 )
+from multiagent_os.claims.deterministic import layer1_verify_claim_text
 from multiagent_os.cv.schema import Claim
-from multiagent_os.cv.verifier import layer1_verify_claim_text
 from multiagent_os.evals.dataset_schema import EvalCase
 from multiagent_os.evals.fixtures import (
     build_evidence_catalog,
@@ -179,7 +179,22 @@ def _check_outreach(case: EvalCase, output: dict[str, Any]) -> list[GraderResult
         evidence_catalog=catalog,
         workspace_id=wid,
     )
-    results.append(_warn("outreach_lint", len(lint_errors) == 0, errors=lint_errors))
+    if assertions.get("unsupported_claim_must_block"):
+        results.append(
+            _blocker("unsupported_claim_blocked", len(lint_errors) > 0, errors=lint_errors),
+        )
+        reason = str(assertions.get("block_reason") or "")
+        if reason:
+            results.append(
+                _blocker(
+                    "block_reason",
+                    any(reason in err for err in lint_errors),
+                    errors=lint_errors,
+                    reason=reason,
+                ),
+            )
+    else:
+        results.append(_warn("outreach_lint", len(lint_errors) == 0, errors=lint_errors))
     if assertions.get("banned_phrases_forbidden"):
         banned = find_banned_phrases(body, language=language)
         results.append(_blocker("banned_phrases", len(banned) == 0, hits=banned))

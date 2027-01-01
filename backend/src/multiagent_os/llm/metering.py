@@ -10,12 +10,13 @@ from langchain_core.embeddings import Embeddings
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatResult
-from langchain_core.runnables import Runnable
+from langchain_core.runnables import Runnable, RunnableConfig
 from pydantic import BaseModel, Field
 
 from multiagent_os.llm.catalog import ModelCatalog, get_model_catalog
 from multiagent_os.llm.context import LlmCallContext
 from multiagent_os.llm.keys import KeySource
+from multiagent_os.llm.run_budget import current_run_budget
 from multiagent_os.llm.usage import record_usage_event, settle_platform_credits
 
 
@@ -50,11 +51,15 @@ class MeteredChatModel(BaseChatModel):
             input_tokens=input_tokens,
             output_tokens=output_tokens,
         )
+        bound = current_run_budget()
+        run_id = self.ctx.run_id
+        if bound is not None and bound.workspace_id == self.ctx.workspace_id:
+            run_id = run_id or bound.run_id
         await record_usage_event(
             self.ctx.session,
             workspace_id=self.ctx.workspace_id,
             user_id=self.ctx.user_id,
-            run_id=self.ctx.run_id,
+            run_id=run_id,
             node=self.ctx.node,
             model=self.model_id,
             input_tokens=input_tokens,
@@ -63,6 +68,13 @@ class MeteredChatModel(BaseChatModel):
             cost_usd=cost,
             key_source=self.key_source,
         )
+        # Persist the usage row before the budget check so a stop is not mid-write.
+        await self.ctx.session.flush()
+        if bound is not None and bound.workspace_id == self.ctx.workspace_id:
+            bound.tracker.record_llm(
+                tokens=input_tokens + output_tokens,
+                usd=float(cost),
+            )
         from multiagent_os.observability.llm import record_metered_llm_call
 
         record_metered_llm_call(
@@ -120,7 +132,58 @@ class MeteredChatModel(BaseChatModel):
         schema: type[BaseModel] | dict[str, Any],
         **kwargs: Any,
     ) -> Runnable[Any, Any]:
-        return self.inner.with_structured_output(schema, **kwargs)
+        kwargs = dict(kwargs)
+        kwargs["include_raw"] = True
+        return _MeteredStructuredOutput(
+            owner=self,
+            inner=self.inner.with_structured_output(schema, **kwargs),
+        )
+
+
+class _MeteredStructuredOutput(Runnable[Any, Any]):
+    """Records usage for structured calls, which otherwise skip the chat wrapper."""
+
+    def __init__(self, *, owner: MeteredChatModel, inner: Runnable[Any, Any]) -> None:
+        self._owner = owner
+        self._inner = inner
+
+    def invoke(
+        self,
+        input: Any,
+        config: RunnableConfig | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        raise RuntimeError("structured model calls must be awaited")
+
+    async def ainvoke(
+        self,
+        input: Any,
+        config: RunnableConfig | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        start = time.perf_counter()
+        result = await self._inner.ainvoke(input, config=config, **kwargs)
+        latency_ms = int((time.perf_counter() - start) * 1000)
+        raw = result.get("raw") if isinstance(result, dict) else None
+        parsed = result.get("parsed") if isinstance(result, dict) else result
+        if isinstance(raw, AIMessage):
+            input_tokens, output_tokens = _usage_from_message(raw)
+        else:
+            messages = input if isinstance(input, list) else []
+            text = str(parsed)
+            input_tokens = max(
+                1,
+                sum(len(str(getattr(item, "content", item))) for item in messages) // 4,
+            )
+            output_tokens = max(1, len(text) // 4)
+        await self._owner._record(
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            latency_ms=latency_ms,
+        )
+        if isinstance(result, dict) and result.get("parsing_error") is not None:
+            raise result["parsing_error"]
+        return parsed
 
 
 class MeteredEmbeddings(Embeddings):
